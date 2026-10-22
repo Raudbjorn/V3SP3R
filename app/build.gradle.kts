@@ -1,5 +1,7 @@
 import schema.GenerateExecuteCommandSchemaTask
 import schema.VerifyExecuteCommandSchemaTask
+import com.android.build.api.artifact.SingleArtifact
+import dex.VerifySequencedApiUsageTask
 import java.util.Properties
 
 plugins {
@@ -113,6 +115,21 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+    }
+}
+
+// compileSdk 35 exposes Java 21 List.removeFirst()/getLast()/reversed() etc.; Kotlin can bind
+// to them, but they crash below API 35. Scan the release dex so a regression fails the build.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val verify = tasks.register<VerifySequencedApiUsageTask>(
+            "verify${variant.name.replaceFirstChar { it.uppercase() }}SequencedApiUsage"
+        ) {
+            apkDirectory.set(variant.artifacts.get(SingleArtifact.APK))
+            minSdk.set(variant.minSdk.apiLevel)
+        }
+        tasks.matching { it.name == "assemble${variant.name.replaceFirstChar { c -> c.uppercase() }}" }
+            .configureEach { finalizedBy(verify) }
     }
 }
 

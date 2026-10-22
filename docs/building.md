@@ -84,6 +84,17 @@ app/build/outputs/apk/release/app-release-unsigned.apk
 app/build/outputs/apk/release/app-release.apk
 ```
 
+### Release API guard
+
+`assembleRelease` is followed by `verifyReleaseSequencedApiUsage`. That task reads the
+method references in the release APK's dex files and fails the build if they include any
+Java 21 sequenced-collection member, such as `List.removeFirst()`, `getLast()` or
+`reversed()`, or `LinkedHashMap.firstEntry()`. Those methods exist only on API 35+, so
+with `minSdk` 26 they crash on older devices. Kotlin binds `mutableList.removeFirst()` to
+them because `compileSdk` is 35. Use `removeAt(0)`, `first()`, `asReversed()` or
+`kotlin.collections.ArrayDeque` instead. Code that R8 removes as unreachable is not
+flagged.
+
 The underlying build command is `./gradlew :app:assembleRelease`. For an
 immediately installable development build using Android's debug key:
 
